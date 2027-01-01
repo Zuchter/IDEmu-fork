@@ -18,7 +18,7 @@ static CGLContextObj mapctx,mainctx;
 /* Linux uses the main context with a complete state save/restore. */
 static int mapctx;
 #endif
-static double m_lat=-23.5505,m_lon=-46.6333,m_tlat=-23.5505,m_tlon=-46.6333,m_hdg,m_thdg; static float m_zoom=16; static int m_headup,m_night,m_dirty=1,m_pattern; static double m_last; static char m_attr[96];
+static double m_lat=-23.5505,m_lon=-46.6333,m_tlat=-23.5505,m_tlon=-46.6333,m_hdg,m_thdg; static float m_zoom=16; static int m_headup,m_night,m_ring,m_dirty=1,m_pattern; static double m_last; static char m_attr[96];
 #ifdef _WIN32
 static int m_sock=-1; static struct sockaddr_in m_sa; static GLuint m_prog; static int m_havepos;
 #else
@@ -49,6 +49,11 @@ static void lonlat_px(double lat,double lon,double zs,double *x,double *y){ doub
 static void draw_tile_quad(double x0,double y0,double sz,float u0,float v0,float u1,float v1){ glTexCoord2f(u0,v0); glVertex2d(x0,y0); glTexCoord2f(u1,v0); glVertex2d(x0+sz,y0); glTexCoord2f(u1,v1); glVertex2d(x0+sz,y0+sz); glTexCoord2f(u0,v1); glVertex2d(x0,y0+sz); }
 static void map_text(float x,float y,const char*s,void*font){ glRasterPos2f(x,y); while(*s) glutBitmapCharacter(font,*s++); }
 static void map_ensure_prog(void){ if(m_prog) return; const char*fs="uniform sampler2D t;void main(){vec4 c=texture2D(t,gl_TexCoord[0].st);float l=dot(c.rgb,vec3(.3,.59,.11));vec3 d=vec3(1.0-l)*vec3(.42,.46,.52)+vec3(.03,.04,.06);gl_FragColor=vec4(mix(d,d*c.rgb*1.4,.25),1.0);}"; GLuint s=glCreateShader(GL_FRAGMENT_SHADER); glShaderSource(s,1,&fs,0); glCompileShader(s); m_prog=glCreateProgram(); glAttachShader(m_prog,s); glLinkProgram(m_prog); }
+/* Anel do mapa interativo: o HMI o desenha sempre no mesmo ponto da tela de 1440x540 (medido nas telas do 007_051, com e sem a barra da esquerda) e não informa a posição; a superfície
+   do mapa fica encostada na borda direita da tela. */
+#define RING_X 637
+#define RING_Y 315
+#define HMI_W 1440
 static void map_draw_surface(msurf_t *m){
   if(!m->fbo){ glGenFramebuffersEXT(1,&m->fbo); glBindFramebufferEXT(GL_FRAMEBUFFER_EXT,m->fbo); glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT,GL_COLOR_ATTACHMENT0_EXT,GL_TEXTURE_2D,m->tex,0); }
   else glBindFramebufferEXT(GL_FRAMEBUFFER_EXT,m->fbo);
@@ -56,9 +61,9 @@ static void map_draw_surface(msurf_t *m){
   if(m_night) glClearColor(.05f,.06f,.08f,1); else glClearColor(.90f,.89f,.85f,1); glClear(GL_COLOR_BUFFER_BIT); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND);
   float zoom=m_zoom; if(w<500) zoom-=1; int iz=(int)floor(zoom); if(iz<1) iz=1; if(iz>19) iz=19; double s=pow(2,zoom-iz); double zs=(double)(1<<iz);
   double cx,cy; lonlat_px(m_lat,m_lon,zs*256,&cx,&cy);
-  double rot=m_headup?m_hdg:0; double ax=w/2.0,ay=m_headup?h*0.68:h/2.0;
+  double rot=m_headup?m_hdg:0; double ax=w/2.0,ay=m_headup?h*0.68:h/2.0; if(m_ring&&w>=500){ ax=RING_X-(HMI_W-w); ay=RING_Y; }
   glPushMatrix(); glTranslated(ax,ay,0); glRotated(-rot,0,0,1); glScaled(s,s,1); glTranslated(-cx,-cy,0);
-  double rad=sqrt((double)w*w+(double)h*h)/s/2+256; int tx0=(int)floor((cx-rad)/256),tx1=(int)floor((cx+rad)/256),ty0=(int)floor((cy-rad)/256),ty1=(int)floor((cy+rad)/256); if(ty0<0) ty0=0; if(ty1>=(1<<iz)) ty1=(1<<iz)-1;
+  double far_x=ax>w-ax?ax:w-ax,far_y=ay>h-ay?ay:h-ay,rad=sqrt(far_x*far_x+far_y*far_y)/s+256; int tx0=(int)floor((cx-rad)/256),tx1=(int)floor((cx+rad)/256),ty0=(int)floor((cy-rad)/256),ty1=(int)floor((cy+rad)/256); if(ty0<0) ty0=0; if(ty1>=(1<<iz)) ty1=(1<<iz)-1;
   glEnable(GL_TEXTURE_2D); glColor4f(1,1,1,1); if(m_night){ map_ensure_prog(); glUseProgram(m_prog); }
   for(int ty=ty0;ty<=ty1;ty++) for(int tx=tx0;tx<=tx1;tx++){ int wx=((tx%(1<<iz))+(1<<iz))%(1<<iz); mtile_t *t=tile_get(iz,wx,ty,1); double px=tx*256.0,py=ty*256.0;
     if(t){ glBindTexture(GL_TEXTURE_2D,t->tex); glBegin(GL_QUADS); draw_tile_quad(px,py,256,0,0,1,1); glEnd(); continue; }
@@ -116,6 +121,7 @@ static void map_cmd(const char *l){ double a,b,c; int z,x,y; char t[96];
   else if(sscanf(l,"M z %lf",&a)==1){ m_zoom=a<1?1:a>19?19:a; m_dirty=1; }
   else if(sscanf(l,"M v %d",&x)==1){ m_headup=x; m_dirty=1; }
   else if(sscanf(l,"M n %d",&x)==1){ m_night=x; m_dirty=1; }
+  else if(sscanf(l,"M c %d",&x)==1){ m_ring=x; m_dirty=1; }
   else if(sscanf(l,"M g %d",&x)==1){ m_pattern=x; m_dirty=1; }
   else if(sscanf(l,"M t %d %d %d",&z,&x,&y)==3){ for(int i=0;i<NTILES;i++) if(mt[i].z==z&&mt[i].x==x&&mt[i].y==y&&mt[i].state==2) mt[i].state=0; m_dirty=1; }
   else if(!strcmp(l,"M r")){ for(int i=0;i<NTILES;i++) if(mt[i].state==2) mt[i].state=0; m_dirty=1; }

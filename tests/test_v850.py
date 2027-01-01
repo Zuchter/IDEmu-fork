@@ -270,6 +270,32 @@ class V850Tests(unittest.TestCase):
         b.on_message(frame(most.MostMessage(0x2001, 0x2000, 0xDA, 1, 0x222, most.MostMessage.OP_GET)))     # Get sem dados: responde com o valor atual
         self.assertEqual((sent[-1].func, sent[-1].op, sent[-1].data, sent[-1].dst), (0x222, most.MostMessage.OP_STATUS, b'\x37', 0x2000))
 
+    def test_interactive_map_ring_moves_the_car(self):
+        # CMC_Appearance (0x230) avisa quando o anel do mapa interativo está na tela; o HMI continua sem resposta para 0x223 e 0x230, como antes
+        from idemu import most
+        lines = []
+        class Link(object):
+            bridge_auto = False
+            def log(self, txt): lines.append(txt)
+            def send(self, chan, frame): pass
+        class Map(object):
+            ring = None
+            def set_ring(self, on): self.ring = bool(on)
+        b = most.MostBridge(Link())
+        self.addCleanup(b.stop)
+        sent = []
+        b.send_most = sent.append
+        def say(fkt, data):
+            b.on_most(most.MostMessage(0x2001, 0x2000, 0xDA, 1, fkt, most.MostMessage.OP_SET, bytes.fromhex(data)))
+        say(0x230, '00880000')                            # sem serviço de mapa ainda: não quebra
+        b.car.map = Map()
+        for data, ring in (('00000000', False), ('00880000', True), ('00088000', True), ('00008000', True), ('00000000', False)):
+            say(0x230, data)
+            self.assertIs(b.car.map.ring, ring, data)
+        say(0x223, '060014')
+        self.assertTrue(any('mapa <- 223 op=0 060014' in t for t in lines))
+        self.assertEqual(sent, [])
+
     def test_nav_position_payload_layout(self):
         from idemu import most
         class Gps(object):
