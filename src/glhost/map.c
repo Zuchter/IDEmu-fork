@@ -54,13 +54,22 @@ static void map_ensure_prog(void){ if(m_prog) return; const char*fs="uniform sam
 #define RING_X 637
 #define RING_Y 315
 #define HMI_W 1440
+/* Rolagem do mapa interativo (CMC_MapScroll): depois do primeiro passo o mapa fica parado no ponto escolhido (m_px, m_py: Mercator de 0 a 1) e a seta continua na posição do carro.
+   A unidade da velocidade do HMI não é conhecida (ele manda sempre 20): 15 pixels/s por unidade. Um toque curto anda pelo menos SCROLL_MIN pixels. */
+#define SCROLL_PX 15.0
+#define SCROLL_MIN 60.0
+static int m_pan,m_sdir=-1,m_sspd; static double m_px,m_py,m_sleft,m_slast;
+static void map_scroll(int dir,int spd){ if(dir<0||dir>23||spd<=0){ m_sdir=-1; return; } if(!m_pan){ lonlat_px(m_lat,m_lon,1,&m_px,&m_py); m_pan=1; } m_sdir=dir; m_sspd=spd; m_sleft=SCROLL_MIN; m_slast=0; }
+static void map_scroll_tick(double now){ static double vx,vy; if(m_sdir<0&&m_sleft<=0) return; double dt=m_slast>0?now-m_slast:.066; if(dt>.25) dt=.25; m_slast=now;
+  if(m_sdir>=0){ double a=m_sdir*M_PI/12,r=m_headup?m_hdg*M_PI/180:0,x=sin(a),y=-cos(a),v=m_sspd*SCROLL_PX; vx=v*(x*cos(r)-y*sin(r)); vy=v*(x*sin(r)+y*cos(r)); }   /* direção: 24 passos no sentido horário a partir de cima, na tela */
+  double d=sqrt(vx*vx+vy*vy)*dt,k=m_sdir<0&&d>m_sleft?m_sleft/d:1,world=256*pow(2,m_zoom); m_sleft-=d; m_px+=vx*dt*k/world; m_py+=vy*dt*k/world; m_px-=floor(m_px); m_py=m_py<0?0:m_py>1?1:m_py; m_dirty=1; }
 static void map_draw_surface(msurf_t *m){
   if(!m->fbo){ glGenFramebuffersEXT(1,&m->fbo); glBindFramebufferEXT(GL_FRAMEBUFFER_EXT,m->fbo); glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT,GL_COLOR_ATTACHMENT0_EXT,GL_TEXTURE_2D,m->tex,0); }
   else glBindFramebufferEXT(GL_FRAMEBUFFER_EXT,m->fbo);
   int w=m->w,h=m->h; glViewport(0,0,w,h); glMatrixMode(GL_PROJECTION); glLoadIdentity(); if(m==&m_lay) glOrtho(0,w,h,0,-1,1); else glOrtho(0,w,0,h,-1,1); /* na textura redirecionada o HMI usa a linha 0 como topo; na camada, quem compõe é map_compose */ glMatrixMode(GL_MODELVIEW); glLoadIdentity();
   if(m_night) glClearColor(.05f,.06f,.08f,1); else glClearColor(.90f,.89f,.85f,1); glClear(GL_COLOR_BUFFER_BIT); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND);
   float zoom=m_zoom; if(w<500) zoom-=1; int iz=(int)floor(zoom); if(iz<1) iz=1; if(iz>19) iz=19; double s=pow(2,zoom-iz); double zs=(double)(1<<iz);
-  double cx,cy; lonlat_px(m_lat,m_lon,zs*256,&cx,&cy);
+  double carx,cary,cx,cy; lonlat_px(m_lat,m_lon,zs*256,&carx,&cary); cx=carx; cy=cary; int pan=m_pan&&w>=500; if(pan){ cx=m_px*zs*256; cy=m_py*zs*256; }
   double rot=m_headup?m_hdg:0; double ax=w/2.0,ay=m_headup?h*0.68:h/2.0; if(m_ring&&w>=500){ ax=RING_X-(HMI_W-w); ay=RING_Y; }
   glPushMatrix(); glTranslated(ax,ay,0); glRotated(-rot,0,0,1); glScaled(s,s,1); glTranslated(-cx,-cy,0);
   double far_x=ax>w-ax?ax:w-ax,far_y=ay>h-ay?ay:h-ay,rad=sqrt(far_x*far_x+far_y*far_y)/s+256; int tx0=(int)floor((cx-rad)/256),tx1=(int)floor((cx+rad)/256),ty0=(int)floor((cy-rad)/256),ty1=(int)floor((cy+rad)/256); if(ty0<0) ty0=0; if(ty1>=(1<<iz)) ty1=(1<<iz)-1;
@@ -73,7 +82,7 @@ static void map_draw_surface(msurf_t *m){
   if(m_pattern){ glBegin(GL_LINES); glColor3f(.2f,.2f,.6f); for(int ty=ty0;ty<=ty1+1;ty++){ glVertex2d(tx0*256.0,ty*256.0); glVertex2d((tx1+1)*256.0,ty*256.0); } for(int tx=tx0;tx<=tx1+1;tx++){ glVertex2d(tx*256.0,ty0*256.0); glVertex2d(tx*256.0,(ty1+1)*256.0); } glEnd(); }
   glPopMatrix();
   /* seta do carro */
-  glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA); glPushMatrix(); glTranslated(ax,ay,0); glRotated(m_hdg-rot,0,0,1); float k=w<500?.7f:1;
+  glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA); glPushMatrix(); glTranslated(ax,ay,0); if(pan){ double dx=(carx-cx)*s,dy=(cary-cy)*s,r=rot*M_PI/180; glTranslated(dx*cos(r)+dy*sin(r),dy*cos(r)-dx*sin(r),0); } glRotated(m_hdg-rot,0,0,1); float k=w<500?.7f:1;
   glBegin(GL_TRIANGLE_FAN); glColor4f(1,1,1,1); glVertex2f(0,3*k); glVertex2f(0,-22*k); glVertex2f(15*k,17*k); glVertex2f(0,8*k); glVertex2f(-15*k,17*k); glVertex2f(0,-22*k); glEnd();
   glBegin(GL_TRIANGLE_FAN); glColor4f(.05f,.35f,.85f,1); glVertex2f(0,2*k); glVertex2f(0,-17*k); glVertex2f(11*k,13*k); glVertex2f(0,6*k); glVertex2f(-11*k,13*k); glVertex2f(0,-17*k); glEnd(); glPopMatrix();
   if(m_attr[0]&&m==&m_lay){ int tw=0; for(const char*p=m_attr;*p;p++) tw+=glutBitmapWidth(GLUT_BITMAP_HELVETICA_10,*p); glColor4f(1,1,1,.7f); glRectf(w-tw-8,h-15,w,h); glColor4f(.1f,.1f,.1f,1); map_text(w-tw-4,h-4,m_attr,GLUT_BITMAP_HELVETICA_10); }
@@ -122,6 +131,8 @@ static void map_cmd(const char *l){ double a,b,c; int z,x,y; char t[96];
   else if(sscanf(l,"M v %d",&x)==1){ m_headup=x; m_dirty=1; }
   else if(sscanf(l,"M n %d",&x)==1){ m_night=x; m_dirty=1; }
   else if(sscanf(l,"M c %d",&x)==1){ m_ring=x; m_dirty=1; }
+  else if(sscanf(l,"M s %d %d",&x,&y)==2) map_scroll(x,y);
+  else if(!strcmp(l,"M f")){ m_pan=0; m_sdir=-1; m_sleft=0; m_dirty=1; }   /* volta a seguir o carro */
   else if(sscanf(l,"M g %d",&x)==1){ m_pattern=x; m_dirty=1; }
   else if(sscanf(l,"M t %d %d %d",&z,&x,&y)==3){ for(int i=0;i<NTILES;i++) if(mt[i].z==z&&mt[i].x==x&&mt[i].y==y&&mt[i].state==2) mt[i].state=0; m_dirty=1; }
   else if(!strcmp(l,"M r")){ for(int i=0;i<NTILES;i++) if(mt[i].state==2) mt[i].state=0; m_dirty=1; }
@@ -132,6 +143,7 @@ static void map_tick(double now){ int any=m_lv; for(int i=0;i<8;i++) if(ms[i].us
   if(fabs(dla)>2||fabs(dlo)>2){ m_lat=m_tlat; m_lon=m_tlon; dla=dlo=0; }
   if(fabs(dla)>1e-7||fabs(dlo)>1e-7||fabs(dh)>0.05){ m_lat+=dla*.15; m_lon+=dlo*.15; m_hdg=fmod(m_hdg+dh*.15+360,360); m_dirty=1; }
   { static double chk; if(now-chk>1.0){ chk=now; for(int i=0;i<NTILES;i++) if(mt[i].state==2){ char p[700]; struct stat st; snprintf(p,sizeof p,"%s/%d/%d/%d.png",m_cache(),mt[i].z,mt[i].x,mt[i].y); if(!stat(p,&st)&&st.st_size>0){ mt[i].state=0; m_dirty=1; } } } }   /* o aviso "M t" é um datagrama: se a fila encher, o bloco aparece aqui mesmo assim */
+  map_scroll_tick(now);
   if(!m_dirty) return; m_dirty=0; m_last=now;
   map_ctx_begin(); if(!mapctx) return; for(int i=0;i<8;i++) if(ms[i].used) map_draw_surface(&ms[i]); if(m_lv) map_layer_draw(); glBindFramebufferEXT(GL_FRAMEBUFFER_EXT,0); map_ctx_end();
   if(m_lv) fdirty=1;

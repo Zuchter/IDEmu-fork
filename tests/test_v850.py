@@ -273,7 +273,7 @@ class V850Tests(unittest.TestCase):
     def test_interactive_map_ring_moves_the_car(self):
         # CMC_Appearance (0x230) avisa quando o anel do mapa interativo está na tela; o HMI continua sem resposta para 0x223 e 0x230, como antes
         from idemu import most
-        lines = []
+        lines, calls = [], []
         class Link(object):
             bridge_auto = False
             def log(self, txt): lines.append(txt)
@@ -281,6 +281,8 @@ class V850Tests(unittest.TestCase):
         class Map(object):
             ring = None
             def set_ring(self, on): self.ring = bool(on)
+            def scroll(self, *a): calls.append(a)
+            def follow_car(self): calls.append('car')
         b = most.MostBridge(Link())
         self.addCleanup(b.stop)
         sent = []
@@ -292,9 +294,15 @@ class V850Tests(unittest.TestCase):
         for data, ring in (('00000000', False), ('00880000', True), ('00088000', True), ('00008000', True), ('00000000', False)):
             say(0x230, data)
             self.assertIs(b.car.map.ring, ring, data)
-        say(0x223, '060014')
+        for data in ('000014', 'ff0000', '060014', 'ff0000', '060014', 'ff0000'):      # cima, direita, direita
+            say(0x223, data)
+        self.assertEqual(calls, [(0, 20), (255, 0), (6, 20), (255, 0), (6, 20), (255, 0)])
         self.assertTrue(any('mapa <- 223 op=0 060014' in t for t in lines))
         self.assertEqual(sent, [])
+        say(0x222, '02')
+        self.assertEqual(calls[-1], (255, 0))
+        say(0x222, '01')                                  # saiu do mapa interativo: volta a seguir o carro
+        self.assertEqual(calls[-1], 'car')
 
     def test_nav_position_payload_layout(self):
         from idemu import most

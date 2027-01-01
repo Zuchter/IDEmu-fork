@@ -486,13 +486,16 @@ class MostCar(object):
 
     def map_watch(self, m):
         """CMC_Appearance (0x230): com o anel do mapa interativo na tela fica ligado o bit 0x08 do segundo byte ou o 0x80 do terceiro (007_051: 00000000 = mapa normal,
-        00008000 = mapa interativo só com o anel, 00088000 e 00880000 = menu aberto ao lado do anel). Só observa: a resposta ao HMI não muda. CMC_MapScroll (0x223: direção | u16 velocidade; ff = parar) só vai para o log."""
+        00008000 = mapa interativo só com o anel, 00088000 e 00880000 = menu aberto ao lado do anel). Só observa: a resposta ao HMI não muda. CMC_MapScroll (0x223): u8 direção (24 passos no sentido
+        horário: 00 = cima, 06 = direita, 0c = baixo, 12 = esquerda; ff = parar) | u16 velocidade."""
         if m.inst != 1 or m.op != MostMessage.OP_SET or m.func not in (0x223, 0x230) or (m.func, m.data) == self._map_watched:
             return
         self._map_watched = (m.func, m.data)
         self.bridge.link.log('ponte25 mapa <- %03x op=%d %s' % (m.func, m.op, m.data.hex()))
         if m.func == 0x230 and len(m.data) >= 3 and self.map is not None:
             self.map.set_ring(m.data[1] & 0x08 or m.data[2] & 0x80)
+        elif m.func == 0x223 and len(m.data) >= 3 and self.map is not None:
+            self.map.scroll(m.data[0], _st.unpack('>H', m.data[1:3])[0])
 
     def map_set(self, inst, fkt, op, data):
         """Set/SetGet do HMI numa propriedade de MapControl. Devolve True se a função é conhecida."""
@@ -505,6 +508,8 @@ class MostCar(object):
                 self.map.set(zoom=mapsvc.ZOOMS[min(data[0], len(mapsvc.ZOOMS) - 1)])
         elif fkt == 0x221 and data and self.map is not None:
             self.map.set(headup=data[0] != 0)
+        elif fkt == 0x222 and data and data[0] != 2 and self.map is not None:      # saiu do mapa interativo (modo 2)
+            self.map.follow_car()
         self._map_vals[fkt] = bytes(data)
         return True
 

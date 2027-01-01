@@ -84,6 +84,13 @@ class MapService:
             self.ring = bool(on)
             self._send('M c %d' % (1 if self.ring else 0))
 
+    def scroll(self, direction, speed):
+        """Rola o mapa: direção em 24 passos no sentido horário a partir de cima; fora disso, para."""
+        self._send('M s %d %d' % ((direction, speed) if 0 <= direction < 24 else (-1, 0)))
+
+    def follow_car(self):
+        self._send('M f')
+
     def set(self, zoom=None, headup=None, night=None, source=None):
         if zoom is not None:
             self.zoom = max(2.0, min(19.0, float(zoom)))
