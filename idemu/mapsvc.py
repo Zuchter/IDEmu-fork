@@ -23,6 +23,7 @@ class MapService:
         self.zoom = float(s.get('map_zoom', 16))
         self.headup = bool(s.get('map_headup', False))
         self.night = bool(s.get('map_night', False))
+        self.view = (0, 0)         # parte visível da superfície, em pixels (0 = toda)
         self.ring = False          # anel do mapa interativo na tela: o carro fica embaixo dele
         self.stats = {'requested': 0, 'downloaded': 0, 'failed': 0, 'cached': 0}
         self.last_error = None
@@ -62,6 +63,7 @@ class MapService:
         self._send('M v %d' % (1 if self.headup else 0))
         self._send('M n %d' % (1 if self.night else 0))
         self._send('M c %d' % (1 if self.ring else 0))
+        self._send('M w %d %d' % self.view)
         url, attr = self._source()
         self._send('M a ' + (attr if url else 'Map data off: enable it in IDEmu (Map tab)'))
         self._push_pos()
@@ -83,6 +85,10 @@ class MapService:
         if bool(on) != self.ring:
             self.ring = bool(on)
             self._send('M c %d' % (1 if self.ring else 0))
+
+    def set_view(self, w, h):
+        self.view = (w, h)
+        self._send('M w %d %d' % self.view)
 
     def scroll(self, direction, speed):
         """Rola o mapa: direção em 24 passos no sentido horário a partir de cima; fora disso, para."""

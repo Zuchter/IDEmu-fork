@@ -283,6 +283,7 @@ class V850Tests(unittest.TestCase):
             def set_ring(self, on): self.ring = bool(on)
             def scroll(self, *a): calls.append(a)
             def follow_car(self): calls.append('car')
+            def set_view(self, *a): calls.append(('view',) + a)
         b = most.MostBridge(Link())
         self.addCleanup(b.stop)
         sent = []
@@ -303,6 +304,8 @@ class V850Tests(unittest.TestCase):
         self.assertEqual(calls[-1], (255, 0))
         say(0x222, '01')                                  # saiu do mapa interativo: volta a seguir o carro
         self.assertEqual(calls[-1], 'car')
+        say(0xcd2, '00000000000000000000017a000001c2')    # tile da tela inicial
+        self.assertEqual(calls[-1], ('view', 378, 450))
 
     def test_nav_position_payload_layout(self):
         from idemu import most

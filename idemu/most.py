@@ -510,6 +510,8 @@ class MostCar(object):
             self.map.set(headup=data[0] != 0)
         elif fkt == 0x222 and data and data[0] != 2 and self.map is not None:      # saiu do mapa interativo (modo 2)
             self.map.follow_car()
+        elif fkt == 0xcd2 and len(data) >= 16 and self.map is not None:            # CMC_VisibleViewPort: u32 x | y | largura | altura
+            self.map.set_view(*_st.unpack('>II', data[8:16]))
         self._map_vals[fkt] = bytes(data)
         return True
 
