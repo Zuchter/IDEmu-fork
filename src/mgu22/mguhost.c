@@ -662,12 +662,20 @@ static void scan(void) {
 }
 #else
 static void scan(void) {
-  // só páginas já tocadas: ler o resto obrigaria o macOS a alocar toda a RAM do guest
-  static char *vec; const ul HP = 16384; if (!vec) vec = malloc(ramsz / HP + 1); if (!vec) return;
-  if (mincore(ram, ramsz, vec)) memset(vec, 1, ramsz / HP + 1);
-  for (ul off = 0; off + CH_PAGE <= ramsz; off += CH_PAGE) {
-    if (!(vec[off / HP] & 1)) { off = (off / HP + 1) * HP - CH_PAGE; continue; }
-    scan_page(off);
+  // só páginas já tocadas: ler o resto obrigaria o host a alocar toda a RAM do guest (no macOS e no Linux, ler um buraco do shm cria a página).
+  // Em blocos de 2 MiB, com o mincore logo antes da leitura: se o IDEmu devolve o initramfs (LinuxRam.drop_initrd) no meio de uma varredura, um retrato da RAM inteira
+  // já estaria velho e a leitura alocaria de novo os GBs devolvidos.
+  // mincore devolve um byte por página do HOST: 16 KiB no Apple Silicon, 4 KiB no x86
+  enum { BLK = 2 << 20 };
+  static ul HP; if (!HP) HP = (ul)sysconf(_SC_PAGESIZE);
+  char vec[BLK / 4096];
+  for (ul b = 0; b < ramsz; b += BLK) {
+    ul n = ramsz - b < BLK ? ramsz - b : BLK;
+    if (mincore(ram + b, n, (void *)vec)) memset(vec, 1, sizeof vec);
+    for (ul off = 0; off + CH_PAGE <= n; off += CH_PAGE) {
+      if (!(vec[off / HP] & 1)) { off = (off / HP + 1) * HP - CH_PAGE; continue; }
+      scan_page(b + off);
+    }
   }
 }
 #endif
