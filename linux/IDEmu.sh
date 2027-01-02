@@ -6,28 +6,48 @@
 # Sem tela gráfica (SSH, servidor, WSL sem WSLg), o renderizador roda dentro do xvfb-run com Mesa llvmpipe (caminho validado, docs/LINUX.md).
 # O boot rápido (snapshot) não foi validado no Linux: fica desligado, a menos que você passe --fast-boot.
 set -euo pipefail
+# Mensagens em português se o sistema estiver em português; senão, em inglês.
+say() { case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in pt*) echo "$2" ;; *) echo "$1" ;; esac; }
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
+
+usage() {
+  say "Opens IDEmu on Linux.
+
+  linux/IDEmu.sh [--fast-boot] [--software-gl] [--port N] [--no-browser]
+
+  --fast-boot     use fast boot (snapshot); not validated on Linux, so it is off by default
+  --software-gl   draw with Mesa's software renderer
+  --port N        port of the interface (8765 by default)
+  --no-browser    do not open the browser" "Abre o IDEmu no Linux.
+
+  linux/IDEmu.sh [--fast-boot] [--software-gl] [--port N] [--no-browser]
+
+  --fast-boot     usa o boot rápido (snapshot); não validado no Linux, por isso fica desligado
+  --software-gl   desenha com o renderizador por software da Mesa
+  --port N        porta da interface (8765 por padrão)
+  --no-browser    não abre o navegador"
+}
 
 FAST=0; SOFT=0; ARGS=()
 while [[ $# -gt 0 ]]; do
   case $1 in
     --fast-boot) FAST=1 ;;
     --software-gl) SOFT=1 ;;
-    -h|--help) sed -n '2,8p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
     *) ARGS+=("$1") ;;
   esac
   shift
 done
 
-[[ -x bin/qemu-system-arm && -x bin/glhost ]] || { echo "Faltam bin/qemu-system-arm e bin/glhost: rode  linux/build-linux.sh" >&2; exit 1; }
-command -v python3 >/dev/null || { echo "python3 não encontrado" >&2; exit 1; }
+[[ -x bin/qemu-system-arm && -x bin/glhost ]] || { say "bin/qemu-system-arm and bin/glhost are missing: run  linux/build-linux.sh" "Faltam bin/qemu-system-arm e bin/glhost: rode  linux/build-linux.sh" >&2; exit 1; }
+command -v python3 >/dev/null || { say "python3 not found" "python3 não encontrado" >&2; exit 1; }
 
 [[ $FAST -eq 1 ]] || export IDEMU_NO_SNAPSHOT=1
 [[ $SOFT -eq 1 ]] && export LIBGL_ALWAYS_SOFTWARE=1
 
 if [[ -z ${DISPLAY:-} && -z ${WAYLAND_DISPLAY:-} ]]; then
-  command -v xvfb-run >/dev/null || { echo "Sem tela gráfica e sem xvfb-run: instale o xvfb (linux/build-linux.sh deps)" >&2; exit 1; }
+  command -v xvfb-run >/dev/null || { say "No graphical display and no xvfb-run: install xvfb (linux/build-linux.sh deps)" "Sem tela gráfica e sem xvfb-run: instale o xvfb (linux/build-linux.sh deps)" >&2; exit 1; }
   export LIBGL_ALWAYS_SOFTWARE=1
   exec xvfb-run -a -s '-screen 0 1920x1080x24' python3 -m idemu gui ${ARGS[@]+"${ARGS[@]}"}
 fi

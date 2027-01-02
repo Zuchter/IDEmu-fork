@@ -3,9 +3,11 @@
 # Os binários usam as bibliotecas do sistema (glib2, pixman, freeglut, GL, libpng): na máquina de destino instale-as (linux/build-linux.sh deps instala também as de desenvolvimento).
 # Não inclui firmware da BMW nem imagens: cada pessoa usa os seus pacotes SWFL (veja NOTICE).
 set -euo pipefail
+# Mensagens em português se o sistema estiver em português; senão, em inglês.
+say() { case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in pt*) echo "$2" ;; *) echo "$1" ;; esac; }
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
-[[ -x bin/qemu-system-arm && -x bin/glhost ]] || { echo "Faltam bin/qemu-system-arm e bin/glhost: rode linux/build-linux.sh" >&2; exit 1; }
+[[ -x bin/qemu-system-arm && -x bin/glhost ]] || { say "bin/qemu-system-arm and bin/glhost are missing: run linux/build-linux.sh" "Faltam bin/qemu-system-arm e bin/glhost: rode linux/build-linux.sh" >&2; exit 1; }
 ARCH=$(uname -m)
 NAME=IDEmu-linux-$ARCH
 STAGE=dist/$NAME

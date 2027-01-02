@@ -7,6 +7,8 @@
 #   build  compila o QEMU e o renderizador (10 a 40 min na primeira vez)
 #   all    deps + build   (padrão)
 set -euo pipefail
+# Mensagens em português se o sistema estiver em português; senão, em inglês.
+say() { case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in pt*) echo "$2" ;; *) echo "$1" ;; esac; }
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
 STEP=${1:-all}
@@ -32,25 +34,25 @@ deps() {
       gcc gcc-c++ clang make ninja pkg-config glib2-devel libpixman-1-0-devel \
       freeglut-devel Mesa-libGL-devel libpng16-devel xorg-x11-server-Xvfb
   else
-    echo "Gerenciador de pacotes não reconhecido: instale à mão python3, gcc/clang, ninja, pkg-config, glib2, pixman, freeglut, GL, libpng e xvfb." >&2
+    say "Package manager not recognised: install python3, gcc/clang, ninja, pkg-config, glib2, pixman, freeglut, GL, libpng and xvfb by hand." "Gerenciador de pacotes não reconhecido: instale à mão python3, gcc/clang, ninja, pkg-config, glib2, pixman, freeglut, GL, libpng e xvfb." >&2
     exit 1
   fi
-  echo "[ok] dependências instaladas"
+  say "[ok] dependencies installed" "[ok] dependências instaladas"
 }
 
 build() {
   export QEMU_JOBS=${QEMU_JOBS:-$(nproc)}
-  echo "[..] compilando o QEMU 11.1.2 (baixa ~130 MB)"
+  say "[..] building QEMU 11.1.2 (downloads ~130 MB)" "[..] compilando o QEMU 11.1.2 (baixa ~130 MB)"
   bash tools/qemu/build-arm-linux.sh
-  echo "[..] compilando o renderizador glhost"
+  say "[..] building the glhost renderer" "[..] compilando o renderizador glhost"
   bash src/glhost/build.sh
-  [[ -x bin/qemu-system-arm && -x bin/glhost ]] || { echo "ERRO: bin/qemu-system-arm ou bin/glhost não foi gerado." >&2; exit 1; }
-  echo "[ok] compilado: $ROOT/bin"
+  [[ -x bin/qemu-system-arm && -x bin/glhost ]] || { say "ERROR: bin/qemu-system-arm or bin/glhost was not built." "ERRO: bin/qemu-system-arm ou bin/glhost não foi gerado." >&2; exit 1; }
+  say "[ok] built: $ROOT/bin" "[ok] compilado: $ROOT/bin"
 }
 
 case $STEP in
   deps)  deps ;;
   build) build ;;
   all)   deps; build ;;
-  *)     echo "passo desconhecido: $STEP (deps|build|all)" >&2; exit 2 ;;
+  *)     say "unknown step: $STEP (deps|build|all)" "passo desconhecido: $STEP (deps|build|all)" >&2; exit 2 ;;
 esac
