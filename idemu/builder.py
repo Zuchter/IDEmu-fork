@@ -142,7 +142,7 @@ def build(env, env_dir, log=print, progress=lambda pct, step: None):
         files = swfl.extract(sw[role], out, sel, progress=lambda f, i=i: progress(2 + int((i + f) * 6), 'Extraindo ' + role))
         trees[role] = out
         manifest['swfl'][role] = {'file': os.path.basename(sw[role]), 'sha256': sha256_file(sw[role], 1 << 26), 'files': len(files)}
-        log('  %d arquivos' % len(files))
+        log('  arquivos: %d' % len(files))
     istep = {r: os.path.join(trees[r], ISTEP) for r in trees}
     # 2) boot.ifs
     progress(22, 'Montando imagem de boot (IFS)')

@@ -2,7 +2,7 @@
 """Checks that user-facing text in the GUI and in the Python message sources is covered by idemu/web/i18n.js.
 
 Scans string literals in idemu/web/*.js, messages in the Python sources (raise, ApiError, step, error and note values, progress
-calls) and the text tables/data files that reach the UI. Anything that looks Portuguese (diacritics or common words), plus UI-looking
+calls, terminal and console lines) and the text tables/data files that reach the UI. Anything that looks Portuguese (diacritics or common words), plus UI-looking
 English in the JS and in the English text tables, must be a dictionary entry or match a rule. Lists what is missing and exits 1.
 
 Usage: python3 tools/i18n_check.py
@@ -193,7 +193,7 @@ def check_js(ix):
 MSG_KEYS = {'step', 'error', 'note', 'message', 'boot_step'}
 MSG_NAMES = {'note', 'st', 'step'}
 MSG_ATTRS = {'step', 'err', 'error', 'last_error'}
-MSG_CALLS = {'ApiError', 'progress', 'prog'}
+MSG_CALLS = {'ApiError', 'progress', 'prog', 'say', '_note', 'tr'}       # say, _note and tr: idemu/i18n.py (terminal and console tab)
 
 
 def _strs(node):
@@ -228,6 +228,23 @@ def _module_table(tree, name):
         if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets):
             return ast.literal_eval(n.value)
     raise SystemExit('table %s not found' % name)
+
+
+def check_terminal():
+    """Portuguese in a bare print() or console line skips idemu/i18n.py and shows up untranslated."""
+    problems = []
+    for mod in PY_FILES + ['__main__']:
+        if mod.startswith('..'):
+            continue        # build steps: their output goes through the build log, which the page translates
+        with open(os.path.join(ROOT, 'idemu', mod + '.py'), encoding='utf-8') as f:
+            tree = ast.parse(f.read())
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call) and ast.unparse(n.func) in ('print', 'self.con.append'):
+                wrapped = {id(c) for t in ast.walk(n) if isinstance(t, ast.Call) and ast.unparse(t.func).endswith('tr') for c in _strs(t)}
+                for c in _strs(n):
+                    if looks_pt(c.value) and id(c) not in wrapped:
+                        problems.append('%s.py:%d: not printed through i18n.say: %r' % (mod, c.lineno, c.value))
+    return problems
 
 
 def check_python(ix):
@@ -304,7 +321,7 @@ def check_tables(ix):
 
 def check():
     ix = Index()
-    return check_tables(ix) + check_js(ix) + check_python(ix) + check_data(ix)
+    return check_tables(ix) + check_js(ix) + check_python(ix) + check_terminal() + check_data(ix)
 
 
 def main():

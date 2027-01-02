@@ -191,8 +191,8 @@ class CicRuntime(runtime.Runtime):
             shutil.copy2(DEV_QEMU, QEMU)               # QEMU recompilado por src/cic/build.sh
         if not image_ready(): raise RuntimeError('imagem do CIC não montada: compile o ambiente')
         if image_stale():
-            self.con.append('[idemu] atualizando o IFS de boot do CIC (roteiro de boot novo)')
-            rebuild_ifs(log=lambda m: self.con.append('[idemu] ' + str(m)))
+            self._note('atualizando o IFS de boot do CIC (roteiro de boot novo)')
+            rebuild_ifs(log=self._note)
         import sys
         sys.path.insert(0, os.path.join(ROOT, 'tools', 'cic'))
         import hmiinput
@@ -205,10 +205,10 @@ class CicRuntime(runtime.Runtime):
         if hostos.IS_WIN or subprocess.call(['cp', '-c', os.path.join(OUT, 'flash.img'), fl], stderr=subprocess.DEVNULL) != 0:
             shutil.copyfile(os.path.join(OUT, 'flash.img'), fl)
         try:
-            n = apply_userfiles(fl, self.env_dir, log=lambda m: self.con.append('[idemu] ' + m))
-            if n: self.con.append('[idemu] %d arquivo(s) do usuário em /mnt/EFS_RO (%s)' % (n, userfiles_dir(self.env_dir)))
+            n = apply_userfiles(fl, self.env_dir, log=self._note)
+            if n: self._note('%d arquivo(s) do usuário em /mnt/EFS_RO (%s)' % (n, userfiles_dir(self.env_dir)))
         except Exception as e:
-            self.con.append('[idemu] arquivos do usuário ignorados: %s' % e)
+            self._note('arquivos do usuário ignorados: %s' % e)
         self.state = 'booting'; self.err = None; self.t0 = time.time(); self.marks = {}; self.step = 'Iniciando o QEMU'; self.pct = 2
         self._fm = None; self._lastseq = None; self.fps_t = collections.deque(maxlen=400); self.boot_kind = 'cold'; self.stop_ev.clear()
         threading.Thread(target=self._boot_thread, daemon=True).start()

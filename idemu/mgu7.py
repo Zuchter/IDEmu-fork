@@ -1,7 +1,7 @@
 """iDrive 7 (MGU, x86-64 Linux): monta a raiz do RSE a partir da PSdZData e roda QEMU x86-64 (TCG) + glhost7.
 O HMI do banco traseiro (HmiMain3D, RSE_HIGH_LEFT) desenha pela ponte GL (ttyS1) e recebe toque pela serial ttyS0 (idemu-wl -> wl_pointer). Detalhes em docs/OUTRAS_GERACOES.md (parte 6)."""
 import glob, mmap, os, re, shutil, socket, struct, subprocess, sys, threading, time, zlib
-from . import runtime, coding7, ipc, car7
+from . import runtime, coding7, ipc, car7, i18n
 
 IS_WIN = ipc.IS_WIN                  # Windows nativo: QEMU/glhost7 por TCP em 127.0.0.1, memória compartilhada nomeada, imagem com symlinks/modos num sidecar (ver docs/WINDOWS.md)
 EXE = runtime.EXE                    # '.exe' no Windows
@@ -261,7 +261,7 @@ class Mgu7Runtime(runtime.Runtime):
         self.state = 'booting'; self.err = None; self.t0 = time.time(); self.boot_kind = 'cold'; self.stop_ev.clear(); self.marks = {}; self._fm = None; self._lastseq = None
         self.wl_ready.clear()
         try: self.coding_blob = coding7.build_blob(self.env) if coding7.available() else None       # codificação alterada pelo usuário (None = a padrão do HMI)
-        except Exception as e: self.coding_blob = None; print('codificação do iDrive 7:', e)
+        except Exception as e: self.coding_blob = None; i18n.say('codificação do iDrive 7:', e)
         self.step = 'Iniciando o renderizador'; self.pct = 2
         threading.Thread(target=self._boot_thread, daemon=True).start()
     def _mark(self, name): self.marks[name] = round(time.time() - self.t0, 1)
@@ -370,9 +370,9 @@ class Mgu7Runtime(runtime.Runtime):
             clone_file(self.overlay, os.path.join(tmp, 'disk.qcow2')); os.replace(os.path.join(self.run, 'gl.rec'), os.path.join(tmp, 'gl.rec'))
             json.dump(self.snap_stamps(), open(os.path.join(tmp, 'meta.json'), 'w'))
             shutil.rmtree(self.snap_dir, ignore_errors=True); os.replace(tmp, self.snap_dir); self.snap_state = 'ok'
-            print('iDrive 7: snapshot salvo em %.1f s do boot' % (time.time() - self.t0))
+            i18n.say('iDrive 7: snapshot salvo em %.1f s do boot' % (time.time() - self.t0))
         except Exception as e:
-            self.snap_state = 'erro: %s' % e; shutil.rmtree(tmp, ignore_errors=True); print('iDrive 7: snapshot não salvo:', e)
+            self.snap_state = 'erro: %s' % e; shutil.rmtree(tmp, ignore_errors=True); i18n.say('iDrive 7: snapshot não salvo:', e)
             self._stop_recording()
         finally:
             try: self.hmp('cont')
@@ -480,7 +480,7 @@ class Mgu7Runtime(runtime.Runtime):
         except Exception as e:
             if self.stop_ev.is_set(): return
             if getattr(self, '_restored', False) and self.state == 'booting' and not getattr(self, '_retried', False):   # snapshot ruim: apaga e faz o boot completo, como o iDrive 5/6
-                print('iDrive 7: boot rápido falhou (%s); fazendo boot completo' % e)
+                i18n.say('iDrive 7: boot rápido falhou (%s); fazendo boot completo' % e)
                 self._retried = True; self._kill_children(); self.drop_snapshot(); self._cold = True; self.boot_kind = 'cold'
                 return self._boot_thread()
             self.err = str(e); self.state = 'error'; self._kill_children()

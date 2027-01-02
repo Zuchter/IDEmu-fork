@@ -1,6 +1,6 @@
 """Execução de um ambiente: renderizador (glhost) + QEMU + console serial + canais (shell, dados) + CAN/GPS/SSH."""
 import os, sys, time, json, shlex, hashlib, socket, select, subprocess, threading, signal, mmap, struct, zlib, collections, re, queue
-from . import mapsvc, catalog, ipc, hostos, shaders
+from . import mapsvc, catalog, ipc, hostos, shaders, i18n
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -238,15 +238,19 @@ class Runtime:
         self.qmp = Qmp(qmp)
         return ser, ser2, ser1
 
+    def _note(self, m):
+        """Uma linha do próprio IDEmu na aba do console, no idioma da interface."""
+        self.con.append('[idemu] ' + i18n.tr(m))
+
     def _shaders(self):
         """Traduz os shaders do firmware do usuário na primeira partida (segundos). Sem os pacotes SWFL, segue com os que houver em bin/ ou com o gerador por nome."""
         d = self.env_dir
         if shaders.ready(d): return
         self.step = 'Traduzindo os shaders do firmware'; self.pct = 2
         try:
-            if shaders.generate(self.env, d, log=lambda m: self.con.append('[idemu] ' + m)): self.drop_snapshot()       # o estado GL salvo usa os shaders antigos
-            else: self.con.append('[idemu] pacotes SWFL não encontrados: shaders do firmware não traduzidos, as cores podem sair erradas')
-        except Exception as e: self.con.append('[idemu] shaders do firmware: %s: %s' % (type(e).__name__, e))
+            if shaders.generate(self.env, d, log=self._note): self.drop_snapshot()       # o estado GL salvo usa os shaders antigos
+            else: self._note('pacotes SWFL não encontrados: shaders do firmware não traduzidos, as cores podem sair erradas')
+        except Exception as e: self._note('shaders do firmware: %s: %s' % (type(e).__name__, e))
 
     def _boot(self):
         try:
@@ -259,7 +263,7 @@ class Runtime:
                     return
                 except Exception as e:
                     if self.stop_ev.is_set(): return
-                    self.con.append('[idemu] boot rápido falhou (%s: %s); fazendo boot completo' % (type(e).__name__, e))
+                    self._note('boot rápido falhou (%s: %s); fazendo boot completo' % (type(e).__name__, e))
                     self.drop_snapshot(); self._kill_children()
                     self._reset_run()
             self._boot_cold()
@@ -356,7 +360,7 @@ class Runtime:
             if n:       # o HMI caiu (o boot.sh o sobe de novo em 3 s): o que já foi desenhado não vale como "pronto", e um snapshot não pode ser tirado de um HMI que ainda está caindo
                 self.hmi_restarts += n; self.hmi_last_exit = time.time()
                 hmi_t[0] = time.time(); hmi_seq[0] = self.frame_seq(); last_chg[0] = time.time()
-                self.con.append('[idemu] HMI encerrou %d vez(es) (total %d); aguardando ele se estabilizar' % (n, self.hmi_restarts))
+                self._note('HMI encerrou %d vez(es) (total %d); aguardando ele se estabilizar' % (n, self.hmi_restarts))
             for k, v in stage_pct.items():
                 if 'IDEMU_STAGE ' + k in out:
                     self.pct = max(self.pct, v); self._mark('stage_' + k)
@@ -384,7 +388,7 @@ class Runtime:
                     try:
                         self._save_snapshot()
                     except Exception as e:
-                        self.con.append('[idemu] snapshot não criado: %s: %s' % (type(e).__name__, e)); self.drop_snapshot()
+                        self._note('snapshot não criado: %s: %s' % (type(e).__name__, e)); self.drop_snapshot()
                 if self.stop_ev.is_set(): return                  # parado durante o snapshot: não volta para "em execução"
                 self.state = 'running'; self.pct = 100; self.step = 'Em execução'; self._mark('running')
             elif not ready and hmi_t[0]:
@@ -512,12 +516,12 @@ class Runtime:
             if host and host.get('v850'): self.v850.import_state(host['v850'])
             self.v850.start()
         except Exception as e:
-            self.con.append('[idemu] V850: %s' % e)
+            self._note('V850: %s' % e)
         net = self.env.get('net', {})
         try:
             from . import canbus, gps, sshbridge
         except Exception as e:
-            self.con.append('[idemu] módulos CAN/GPS/SSH indisponíveis: %s' % e); return
+            self._note('módulos CAN/GPS/SSH indisponíveis: %s' % e); return
         try:
             self.can = canbus.CanBus(tcp_port=net.get('can_port'), rec_dir=os.path.join(self.env_dir, 'recordings')); self.can.start()
             self.gps = gps.GpsSim(can=self.can, tcp_port=net.get('gps_port')); self.gps.start()
@@ -529,7 +533,7 @@ class Runtime:
             # (idemu/most.py) e, ligado, ele derruba o `most` (ver docs/V850.md) -> só com IDEMU_DATA_CHANNEL=1.
             if os.environ.get('IDEMU_DATA_CHANNEL'): self.data = DataChannel(ser1, self.can, self.gps, self); self.data.start()
         except Exception as e:
-            self.con.append('[idemu] CAN/GPS: %s' % e)
+            self._note('CAN/GPS: %s' % e)
         self._start_ssh()
         if self.stop_ev.is_set(): self._kill_children()       # parado enquanto os serviços subiam
 
@@ -544,19 +548,19 @@ class Runtime:
             if self.gps is None:
                 self.gps = gps.GpsSim(can=self.can, tcp_port=net.get('gps_port')); self.gps.start()
         except Exception as e:
-            self.con.append('[idemu] CAN/GPS: %s' % e)
+            self._note('CAN/GPS: %s' % e)
 
     def _start_ssh(self):
         """sshd sem root ligado ao shell.sock (console do guest)."""
         if ipc.IS_WIN:        # sem sshd no Windows: o console do guest fica numa porta TCP local (telnet/ncat/PuTTY em modo "raw")
-            self.con.append('[idemu] console do guest (shell) em tcp %s: use "ncat" ou PuTTY (Raw). SSH não existe no Windows nativo' % ipc.addr(self.run, 'shell.sock'))
+            self._note('console do guest (shell) em tcp %s: use "ncat" ou PuTTY (Raw). SSH não existe no Windows nativo' % ipc.addr(self.run, 'shell.sock'))
             return
         try:
             from . import sshbridge
             self.ssh = sshbridge.SshBridge(self.env_dir, self.env.get('net', {}).get('ssh_port', 2222), os.path.join(self.run, 'shell.sock'))
-            ok, msg = self.ssh.start(); self.con.append('[idemu] ssh: %s' % msg)
+            ok, msg = self.ssh.start(); self._note('ssh: %s' % msg)
         except Exception as e:
-            self.con.append('[idemu] SSH: %s' % e)
+            self._note('SSH: %s' % e)
 
     def _spawn(self, attr, *a, **kw):
         """Popen que não deixa processo órfão: com o ambiente já parado, não inicia; o processo novo fica em self.<attr> antes que stop() possa olhar."""

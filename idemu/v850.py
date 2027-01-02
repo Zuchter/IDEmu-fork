@@ -20,7 +20,7 @@ import struct
 import threading
 import time
 
-from . import ipc
+from . import i18n, ipc
 
 HELLO, TX, RX, DEBUG = 0, 1, 2, 0x10
 SIPC_OPEN, SIPC_DATA, SIPC_OUT, SIPC_CLOSE = 0x20, 0x21, 0x22, 0x23    # pontes TCP do guest (ver idemu/most.py)
@@ -324,7 +324,7 @@ def main(argv):
         class _Can(object):
             def get_signal(self, n): return sigs.get(n)
         link.bridge.car.attach_can(_Can())
-    print('V850 virtual em', sock, flush=True)
+    i18n.say('V850 virtual em', sock, flush=True)
     try:
         for line in sys.stdin:
             w = line.split()

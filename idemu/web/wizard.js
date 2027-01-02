@@ -675,7 +675,7 @@
         W.phase === 'builderr' ? h('div', { class: 'note danger' }, ic('alert', 16), h('span', null, b.error || 'Erro desconhecido durante o build. Veja o log abaixo.')) : null,
         W.phase === 'done' ? h('div', { class: 'note ok' }, ic('check', 18), h('span', null, IDE.t('O ambiente "{name}" foi criado e compilado. Já pode iniciar.', { name: W.env ? W.env.name : '' }))) : null,
         h('div', { class: 'lbl' }, 'Log do build'),
-        h('pre', { id: 'wb-log', class: 'logbox' }, (b.log || []).join('\n')));
+        h('pre', { id: 'wb-log', class: 'logbox' }, (b.log || []).map((l) => IDE.t(l)).join('\n')));
     }
     function updateBuildUI() {
       const b = W.build || {};
@@ -685,7 +685,7 @@
       document.getElementById('wb-pct').textContent = (b.pct || 0) + '%';
       const lg = document.getElementById('wb-log');
       const atBottom = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 24;
-      lg.textContent = (b.log || []).join('\n');
+      lg.textContent = (b.log || []).map((l) => IDE.t(l)).join('\n');
       if (atBottom) lg.scrollTop = lg.scrollHeight;
     }
 

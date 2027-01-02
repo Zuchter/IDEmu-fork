@@ -1,7 +1,8 @@
 """iDrive 8: partes que não precisam do firmware."""
 import os, struct, subprocess, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from idemu import mgu
+from unittest import mock
+from idemu import i18n, mgu
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from isolated_run import setUpModule, tearDownModule  # noqa: E402,F401
 
@@ -52,9 +53,9 @@ class BootDiagTest(unittest.TestCase):
             rt = self.runtime(tmp, self.LOG, self.REN); h = rt._hint()
             for part in ('não pediu nada ao EGL', 'toque não existia', 'parada há 150 s'): self.assertIn(part, h)
             with open(os.path.join(rt.logd, 'qemu.log'), 'w') as f: f.write(os.path.expanduser('~') + '/bin/qemu: aviso\n')
-            rt.write_diag('teste')
+            with mock.patch.object(i18n, 'language', lambda: 'en'): rt.write_diag('teste')
             with open(os.path.join(rt.logd, 'boot-diag.txt'), encoding='utf-8') as f: t = f.read()
-            self.assertIn(h, t); self.assertIn('estimativa por tempo', t); self.assertIn('~/bin/qemu', t); self.assertNotIn(os.path.expanduser('~'), t)
+            self.assertIn(i18n.tr(h, 'en'), t); self.assertIn('estimated from time', t); self.assertIn('~/bin/qemu', t); self.assertNotIn(os.path.expanduser('~'), t)
 
     def test_healthy_boot_and_dead_helper(self):
         ren = self.REN + ['[mguhost] ChooseConfig: 4', '[mguhost] superficie 1 2880x960 -> 0x1 err 0', '[mguhost] quadro 1 (exportacao media 0.00 ms)']

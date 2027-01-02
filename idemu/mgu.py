@@ -6,7 +6,7 @@ roda em WHPX (só Windows on ARM) ou em TCG (emulação pura, bem mais lenta que
 try: import _posixshmem            # iDrive 8 (macOS): memória compartilhada POSIX; não existe no Windows
 except ImportError: _posixshmem = None
 import glob, json, mmap, os, platform, re, shutil, struct, subprocess, sys, threading, time
-from . import runtime, coding8, ipc, hostos, ioc
+from . import runtime, coding8, ipc, hostos, ioc, i18n
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, 'tools', 'mgu')
@@ -293,7 +293,7 @@ class MguRuntime(runtime.Runtime):
         f = flat_seconds(ms['rss_kb'])
         return t + ('; memória do HMI parada há %d s' % f if f >= 90 else '')
     def write_diag(self, why=''):
-        """Grava logs/boot-diag.txt: o que ajuda a diagnosticar um boot que não termina (é o arquivo a anexar num relato; a pasta pessoal do usuário vira ~)."""
+        """Grava logs/boot-diag.txt: o que ajuda a diagnosticar um boot que não termina (é o arquivo a anexar num relato; a pasta pessoal do usuário vira ~). No idioma da interface."""
         try:
             ms, rs = self._boot_state(); alive = lambda p: '?' if p is None else 'sim' if p.poll() is None else 'não (código %s)' % p.returncode
             lines = [f'IDEmu iDrive 8: diagnóstico de boot ({why or "periódico"})', time.strftime('%Y-%m-%d %H:%M:%S'), 'onde está: ' + self._hint((ms, rs)),
@@ -304,12 +304,13 @@ class MguRuntime(runtime.Runtime):
             if IS_WIN: lines.append(f'memória virtual livre (RAM + paginação): {_commit_free_mb()} MiB')
             lines += [f'{k}={os.environ[k]}' for k in ('IDEMU_MGU_ACCEL', 'IDEMU_MGU_CPU', 'IDEMU_MGU_DLT', 'IDEMU_MGU_USB', 'IDEMU_ANGLE') if os.environ.get(k)]
             lines += ['console: ' + ', '.join(f'{k}={v}' for k, v in ms.items() if k != 'rss_kb'), 'renderizador: ' + ', '.join(f'{k}={v}' for k, v in rs.items())]
+            lines = [i18n.tr(l) for l in lines]
             for nm in ('console.log', 'renderer.log', 'qemu.log'):
-                lines += ['', f'--- últimas linhas de logs/{nm} ---'] + (_tail_file(os.path.join(self.logd, nm), 16000, 80) or ['(vazio ou inexistente)'])
+                lines += ['', i18n.tr('--- últimas linhas de logs/%s ---' % nm)] + (_tail_file(os.path.join(self.logd, nm), 16000, 80) or [i18n.tr('(vazio ou inexistente)')])
             t = '\n'.join(lines) + '\n'; home = os.path.expanduser('~')
             if len(home) > 3: t = t.replace(home, '~').replace(home.replace('\\', '/'), '~')
             with open(os.path.join(self.logd, 'boot-diag.txt'), 'w', encoding='utf-8') as f: f.write(t)
-        except Exception as e: print('iDrive 8: diagnóstico não gravado (%s)' % e)
+        except Exception as e: i18n.say('iDrive 8: diagnóstico não gravado (%s)' % e)
     def _mark(self, name): self.marks[name] = round(time.time() - self.t0, 1)
     def _ram_release(self, shm=None):
         """Solta a RAM compartilhada: macOS apaga o nome do objeto POSIX (a memória some junto com os dois processos); Windows fecha o mmap do Python (o QEMU e o
@@ -327,7 +328,7 @@ class MguRuntime(runtime.Runtime):
         pf = os.path.join(OUT, 'ioc.json')
         if not os.path.isfile(pf) or os.environ.get('IDEMU_IOC_OFF'): return None
         try: return ioc.load_profile(pf)
-        except (OSError, ValueError, KeyError) as e: print('IOC emulado desligado (mgu22/ioc.json):', e); return None
+        except (OSError, ValueError, KeyError) as e: i18n.say('IOC emulado desligado (mgu22/ioc.json):', e); return None
     def _ioc_start(self):
         """IOC emulado na 2ª serial (ttyAMA1): sem ele o NSM não vê estado de energia e desliga o nó. Precisa do perfil local mgu22/ioc.json (ver idemu/ioc.py)."""
         prof = self._ioc_profile()
@@ -362,7 +363,7 @@ class MguRuntime(runtime.Runtime):
             angle = find_angle()
             dtb = os.path.join(self.run, 'boot.dtb')
             try: tab = coding8.build_tab(self.env)       # codificação alterada pelo usuário (None = a de fábrica)
-            except Exception as e: tab = None; print('codificação do iDrive 8:', e)
+            except Exception as e: tab = None; i18n.say('codificação do iDrive 8:', e)
             self.coding_rows = len(tab.splitlines()) if tab else 0
             host = mguhost_path(); qargs, accel = accel_args(); self.accel = accel      # antes de gastar GBs de RAM: falta de mguhost.exe / QEMU aparece logo
             if IS_WIN and not os.path.isfile(QEMU): raise RuntimeError('qemu-system-aarch64.exe não encontrado em bin/: compile com "bash tools/qemu/build-aarch64-windows.sh" no shell MSYS2 UCRT64')
@@ -416,7 +417,7 @@ class MguRuntime(runtime.Runtime):
                     if time.time() - last_diag >= 30:      # onde o boot está de verdade + arquivo de diagnóstico
                         last_diag = time.time(); st = self._boot_state(); hint = self._hint(st); self.write_diag()
                         stuck = flat_seconds(st[0]['rss_kb']) >= 120
-                        if hint != last_hint: last_hint = hint; print('iDrive 8: %.0f s: %s' % (el, hint))
+                        if hint != last_hint: last_hint = hint; i18n.say('iDrive 8: %.0f s: %s' % (el, hint))
                         if 'idemuwl' in st[0]['dead']: raise RuntimeError('o servidor de tela do guest (idemuwl) terminou e o HMI não tem onde desenhar; veja logs/boot-diag.txt')
                     if self.frame_seq() >= 2:
                         self._mark('running'); self.state = 'running'; self.pct = 100; self.step = ''
@@ -451,7 +452,7 @@ class MguRuntime(runtime.Runtime):
             if self._sock is None:
                 self._sock = ipc.dgram_socket()       # macOS/Linux: AF_UNIX DGRAM; Windows: UDP em 127.0.0.1
             try: ipc.dgram_send(self._sock, ipc.addr(self.run, 'input.sock'), line.encode())
-            except OSError as e: print('iDrive 8: entrada não entregue (%s)' % e)   # mguhost reiniciando ou fila cheia: não derruba a VM em execução
+            except OSError as e: i18n.say('iDrive 8: entrada não entregue (%s)' % e)   # mguhost reiniciando ou fila cheia: não derruba a VM em execução
     def key(self, code, val): self.send_cmd('k %d %d 0 1' % (code, 1 if val else 0))
     def rotor(self, delta):
         if delta: self.send_cmd('r %d' % delta)

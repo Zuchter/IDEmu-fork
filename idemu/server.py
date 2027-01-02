@@ -2,7 +2,7 @@
 import os, re, subprocess, json, time, shutil, threading, traceback, mimetypes, datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
-from . import catalog, builder, runtime, codegen, coding, coding7, coding8, stats, mgu, mgu7, phone, cluster, cic, vin, sysfiles, hostos
+from . import catalog, builder, runtime, codegen, coding, coding7, coding8, stats, mgu, mgu7, phone, cluster, cic, vin, sysfiles, hostos, i18n
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENVS = os.path.join(ROOT, 'environments')
@@ -282,8 +282,8 @@ class App:
             except Exception: traceback.print_exc()
         k = env.get('kind')
         if not k and self._shim_stale(eid):              # IDEmu atualizado: refaz o shim (correções do guest, como a entrada do rotor) antes de subir
-            try: self._rebuild_shim(eid, env); print('shim de %s refeito (bibliotecas do guest mais novas)' % eid)
-            except Exception as e: print('aviso: shim de %s não foi refeito (%s); usando o anterior' % (eid, e))
+            try: self._rebuild_shim(eid, env); i18n.say('shim de %s refeito (bibliotecas do guest mais novas)' % eid)
+            except Exception as e: i18n.say('aviso: shim de %s não foi refeito (%s); usando o anterior' % (eid, e))
         self.rt = cic.CicRuntime(self.env_dir(eid), env) if k == 'cic' else mgu.MguRuntime(self.env_dir(eid), env) if k == 'mgu22' else mgu7.Mgu7Runtime(self.env_dir(eid), env) if k == 'mgu7' else runtime.Runtime(self.env_dir(eid), env)
         self.last_id = eid
         try: self.rt.start(cold=cold)
@@ -808,7 +808,7 @@ def serve(host='127.0.0.1', port=8765, open_browser=True):
     srv = ThreadingHTTPServer((host, port), H)
     srv.daemon_threads = True
     url = 'http://%s:%d/' % (host, port)
-    print('IDEmu: interface em', url, flush=True)
+    i18n.say('IDEmu: interface em', url, flush=True)
     get_stats()
     import signal
     def _bye(*_):          # terminal fechado / kill: não deixa QEMU, renderizador e sshd para trás

@@ -24,11 +24,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guestfs  # noqa: E402
+import i18n  # noqa: E402
 
 CTRL_RB = b"\x1d"   # Ctrl-]
 
 UNSUPPORTED_RE = re.compile(r"^\s*(\S*/)?(scp|sftp|sftp-server|internal-sftp|idemu-sftp-unsupported|rsync)(\s|$)")
-UNSUPPORTED_MSG = (
+UNSUPPORTED_MSG = i18n.tr(
     "IDEMU: scp/sftp/rsync não são suportados: o console do guest não tem rede nem "
     "servidor de arquivos.\n"
     "       Use:  idemu push <arquivo-local> <caminho-no-guest>\n"
@@ -44,6 +45,7 @@ def _timeout():
 
 
 def err(msg):
+    msg = i18n.tr(msg)
     sys.stderr.write(msg if msg.endswith("\n") else msg + "\n")
     sys.stderr.flush()
 
@@ -121,7 +123,7 @@ def do_interactive(sock_path):
                 except OSError:
                     break
                 if d == b"":
-                    os.write(fd_out, "\r\n[IDEMU] o console do guest fechou a conexão.\r\n".encode("utf-8"))
+                    os.write(fd_out, ("\r\n[IDEMU] %s\r\n" % i18n.tr("o console do guest fechou a conexão")).encode("utf-8"))
                     rc = 1
                     break
                 if d:
@@ -152,7 +154,7 @@ def do_interactive(sock_path):
     finally:
         if old is not None:
             termios.tcsetattr(fd_in, termios.TCSADRAIN, old)
-            os.write(fd_out, "\r\n[IDEMU] sessão encerrada.\r\n".encode("utf-8"))
+            os.write(fd_out, ("\r\n[IDEMU] %s\r\n" % i18n.tr("sessão encerrada")).encode("utf-8"))
         g.close()
 
 
@@ -184,8 +186,8 @@ def sftp_stub():
     """Servidor SFTP mínimo que responde FALHA com uma mensagem clara a qualquer pedido
     (o sshd não repassa o stderr de subsistemas; a mensagem do status chega ao cliente)."""
     import struct
-    msg = ("IDEMU: sftp/scp nao suportado (console do guest sem rede). "
-           "Use: idemu push <local> <remoto> / idemu pull <remoto> <local>").encode()
+    msg = i18n.tr("IDEMU: sftp/scp não suportado (console do guest sem rede). "
+                  "Use: idemu push <local> <remoto> / idemu pull <remoto> <local>").encode("utf-8")
     rin, rout = sys.stdin.buffer, sys.stdout.buffer
 
     def read_exact(n):
