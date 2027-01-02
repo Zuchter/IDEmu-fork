@@ -132,7 +132,7 @@
       if (st.state !== 'ready') {
         IDE.add(info, h('div', { class: 'sf-empty' }, h('div', { class: 'empty-ico' }, ic('folder', 36)),
           h('h3', null, 'Ver os arquivos do sistema'),
-          h('p', null, IDE.t('O IDEmu descompacta os pacotes do firmware em arquivos normais, numa pasta que você navega aqui ou abre no Finder. Fonte: {src}.', { src: IDE.t(st.source || '') })),
+          h('p', null, IDE.t('O IDEmu descompacta os pacotes do firmware em arquivos normais, numa pasta que você navega aqui ou abre no gerenciador de arquivos. Fonte: {src}.', { src: IDE.t(st.source || '') })),
           st.error ? h('div', { class: 'note danger' }, ic('alert', 16), h('span', null, st.error)) : null,
           h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: (e) => extract(e.currentTarget) }, ic('folder', 16), 'Extrair arquivos')),
           h('p', { class: 'muted small mono wrapany' }, st.path)));
@@ -141,7 +141,7 @@
       IDE.add(info, h('div', { class: 'row between sf-bar' },
         h('span', { class: 'muted small' }, IDE.t('{n} arquivos · {size}', { n: IDE.fmtNum ? IDE.fmtNum(st.files, 0) : st.files, size: IDE.fmtSize(st.bytes) })),
         h('span', { class: 'row tight' },
-          h('button', { class: 'btn sm', type: 'button', onclick: () => reveal(S.path) }, ic('folder', 14), 'Mostrar no Finder'),
+          h('button', { class: 'btn sm', type: 'button', onclick: () => reveal(S.path) }, ic('folder', 14), 'Mostrar na pasta'),
           h('button', { class: 'btn sm ghost-danger', type: 'button', onclick: removeAll }, ic('trash', 14), 'Apagar a extração'))));
       load(S.path);
     }
@@ -175,12 +175,12 @@
           h('span', { class: 'sf-act' }, e.dir || e.link != null ? null : [
             h('button', { class: 'icon-btn', type: 'button', title: IDE.t('Ver'), 'aria-label': IDE.t('Ver'), onclick: () => view(rel, e) }, ic('expand', 14)),
             h('a', { class: 'icon-btn', href: base + '/raw?path=' + encodeURIComponent(rel), title: IDE.t('Baixar'), 'aria-label': IDE.t('Baixar'), download: e.name }, ic('upload', 14)),
-            h('button', { class: 'icon-btn', type: 'button', title: IDE.t('Mostrar no Finder'), 'aria-label': IDE.t('Mostrar no Finder'), onclick: () => reveal(rel) }, ic('folder', 14))]));
+            h('button', { class: 'icon-btn', type: 'button', title: IDE.t('Mostrar na pasta'), 'aria-label': IDE.t('Mostrar na pasta'), onclick: () => reveal(rel) }, ic('folder', 14))]));
         list.appendChild(row);
       });
     }
     async function view(rel, e) {
-      if (e.size > 2 * 1024 * 1024) { toast('Arquivo grande: use Baixar ou Mostrar no Finder.', 'info'); return; }
+      if (e.size > 2 * 1024 * 1024) { toast('Arquivo grande: use Baixar ou Mostrar na pasta.', 'info'); return; }
       try {
         const r = await fetch(base + '/raw?inline=1&path=' + encodeURIComponent(rel), { cache: 'no-store' });
         if (!r.ok) throw new Error(IDE.t('Erro {status} do servidor.', { status: r.status }));

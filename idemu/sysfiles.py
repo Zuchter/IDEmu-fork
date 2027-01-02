@@ -251,7 +251,7 @@ def read(env, env_dir, rel, limit=64 << 20):
     if os.path.islink(p) or not os.path.isfile(p): raise ApiError('arquivo não encontrado', 404)
     if not _inside(d, p): raise ApiError('caminho fora da pasta do sistema', 400)
     sz = os.path.getsize(p)
-    if sz > limit: raise ApiError('arquivo grande demais para abrir aqui (%d MB): use "Mostrar no Finder"' % (sz >> 20), 413)
+    if sz > limit: raise ApiError('arquivo grande demais para abrir aqui (%d MB): use "Mostrar na pasta"' % (sz >> 20), 413)
     ext = os.path.splitext(p)[1].lower()
     ctype = mimetypes.guess_type(p)[0] or ('text/plain; charset=utf-8' if ext in TEXT_EXT else 'application/octet-stream')
     if ctype.startswith('text/html') or 'xml' in ctype or 'javascript' in ctype or ctype.startswith('image/svg'): ctype = 'text/plain; charset=utf-8'   # nada do firmware roda no navegador

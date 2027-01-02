@@ -79,7 +79,7 @@
           it.found ? h('div', { class: 'why mono' }, it.path)
             : (it.other && it.other.length ? h('div', { class: 'note warn' }, ic('alert', 16), h('span', null, IDE.t('Achei outra versão ({name}), mas o IDEmu precisa da {ver}.', { name: it.other[0], ver: it.version }))) : h('div', { class: 'why' }, IDE.t(it.help)))),
         h('div', { class: 'vers' },
-          h('button', { class: 'btn', type: 'button', title: IDE.t('Copia o nome para colar na busca do Finder'), onclick: () => copyText(it.file) }, ic('copy', 16), IDE.t('Copiar nome')),
+          h('button', { class: 'btn', type: 'button', title: IDE.t('Copia o nome para colar na busca de arquivos'), onclick: () => copyText(it.file) }, ic('copy', 16), IDE.t('Copiar nome')),
           h('button', { class: 'btn' + (it.found ? '' : ' primary-o'), type: 'button', disabled: busy, onclick: () => pickOne(it) }, ic('file', 16), it.found ? IDE.t('Trocar…') : IDE.t('Escolher…'))));
     }
 
@@ -90,7 +90,7 @@
       root.appendChild(h('div', { class: 'need-banner' + (ok ? ' ok' : '') },
         h('div', { class: 'ico-big' }, ic(ok ? 'check' : 'folder', 22)),
         h('div', { class: 'nb-t' }, h('b', null, ok ? IDE.t('Tudo certo: {n} de {total} arquivos', { n: st.have, total: st.total }) : IDE.t('{n} de {total} arquivos encontrados', { n: st.have, total: st.total })),
-          h('span', null, last && last.scan ? IDE.t('Última pasta: {path}', { path: last.scan }) : IDE.t('Copie o nome, procure no Finder e escolha o arquivo, ou deixe o app procurar numa pasta.'))),
+          h('span', null, last && last.scan ? IDE.t('Última pasta: {path}', { path: last.scan }) : IDE.t('Copie o nome, procure no gerenciador de arquivos e escolha o arquivo, ou deixe o app procurar numa pasta.'))),
         h('div', { class: 'pkg-actions' },
           h('button', { class: 'btn primary', type: 'button', disabled: busy, onclick: scan }, ic('folder', 16), busy ? IDE.t('Procurando…') : IDE.t('Procurar numa pasta…')),
           h('button', { class: 'btn', type: 'button', disabled: busy, onclick: pickMany }, ic('file', 16), IDE.t('Escolher vários arquivos…')))));
